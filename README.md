@@ -1,97 +1,57 @@
-# DeepSeek Integration Guide for AI Assistant in PyCharm
+# DeepSeek Integration for the AI Assistant in PyCharm
 
-This guide provides step-by-step instructions to integrate **DeepSeek V3** into **AI Assistant** as a third-party provider in **PyCharm 2024.3.1 (Professional Edition)**. Data is routed through a fake Ollama server to DeepSeek.
+This guide describes how to integrate the current **DeepSeek** models
+(**V4.1 Flash** and **V4 Pro**) into the **AI Assistant of PyCharm**. Two
+approaches are covered:
 
----
+1. **Direct OpenAI-compatible integration** (recommended for PyCharm 2025.1+)
+2. **Fake Ollama server** (fallback for older PyCharm versions or if you
+   prefer the Ollama integration)
+
+The DeepSeek API is fully **OpenAI-compatible**, so PyCharm can talk to the
+models directly without any translation server.
 
 ## Prerequisites
-- **DeepSeek API Key**: Ensure you have the necessary API key from DeepSeek.
-- **Python/Docker Knowledge**: Basic understanding of Python and Docker is required.
 
----
+- **DeepSeek API Key**: available at [platform.deepseek.com](https://platform.deepseek.com/)
+- **PyCharm Professional** (the AI Assistant is included in the Professional edition)
 
-## Setting Up the Fake Ollama Server
+## Current DeepSeek Models (as of December 2026)
 
-### Using Docker
-To run the docker container, replace `your_api_key_here` with your DeepSeek API key:
+| API Model Name     | Version               | Context | Highlights                       |
+|--------------------|-----------------------|---------|----------------------------------|
+| `deepseek-flash`   | DeepSeek-V4.1-Flash   | 1M      | Fast, cheap, multimodal          |
+| `deepseek-v4-pro`  | DeepSeek-V4-Pro-0813  | 1M      | Best for complex reasoning tasks |
+
+Legacy names (`deepseek-chat`, `deepseek-coder`, `deepseek-reasoner`) are
+still accepted by the API and are transparently redirected to the current
+models. The Fake Ollama Server maps them explicitly as well.
+
+## Approach 1: Direct OpenAI-compatible Integration (Recommended)
+
+Since PyCharm 2025.1, the AI Assistant can talk to OpenAI-compatible
+endpoints directly.
+
+1. Open **Settings | Tools | AI Assistant | Providers & API keys**.
+2. Choose **OpenAI Compatible** as the provider.
+3. Fill in:
+   - **Base URL**: `https://api.deepseek.com`
+   - **API Key**: your DeepSeek API key
+4. Click **Test Connection** and then **Apply**.
+5. Assign the models to the AI Assistant features (AI Chat, Code Completion).
+   Pick `deepseek-flash` or `deepseek-v4-pro` from the model list.
+
+> **Note**: This is the simplest setup and does not require any additional
+> server.
+
+## Approach 2: Fake Ollama Server (Fallback)
+
+If you are on an older PyCharm version or want to keep using the Ollama
+integration, use the bundled Fake Ollama Server. It translates the Ollama
+API into the OpenAI-compatible DeepSeek API.
+
+### Using Docker (recommended)
+
 ```bash
-docker run --rm -e API_KEY=your_api_key_here -p 11434:11434 ghcr.io/robtomars/deepseek
-```
-
-### Using Python
-1. **Set Up the Repository**:
-    - Clone the repository.
-    - Create a virtual environment.
-    - Install dependencies from `requirements.txt`.
-
-2. **Configure PyCharm**:
-    - Open your project in PyCharm.
-    - Navigate to `Run > Edit Configurations`.
-    - Add a new configuration for `fake_ollama_server.py`.
-    - Add your DeepSeek API key as `API_KEY` environment variable in the run configuration.
-
----
-
-## Configuring AI Assistant in PyCharm
-
-1. **Add Third-Party AI Provider**:
-    - Go to `Tools > AI Assistant > Third-party AI providers`.
-    - Check `Enable Ollama` and update `URL` if changed.
-    - Use `Test connection` and `Apply` settings.
-    - AI Assistant will automatically detect the server (approximately every minute) otherwise disable/enable it.
-
-2. **Select the Model**:
-    - Once the server is detected, choose the DeepSeek model from the available options.
-
-3. **Use the Model**:
-    - Enter a user prompt to interact with the selected model.
-
----
-
-## Visual Guides
-**Python Setup**
-
-![HowTo](resources/HowTo.gif)
-
-**Third-Party AI Providers Configuration**
-
-![Tools-AI_Assistant_Third-party_AI_providers](resources/Tools-AI_Assistant_Third-party_AI_providers.png)
-
-**AI Assistant Chat Interface**
-
-![AI_Assistant_Chat](resources/AI_Assistant_Chat.png)
-
----
-
-## Notes
-- Ensure `fake_ollama_server.py` is running before proceeding with the integration.
-- If the server is not detected, restart the server and verify the environment variables.
-
----
-
-## Useful Links
-- [PyCharm AI Assistant Documentation](https://www.jetbrains.com/help/pycharm/ai-assistant.html)
-- [DeepSeek Chat](https://chat.deepseek.com/)
-- [DeepSeek API Documentation](https://api-docs.deepseek.com/)
-- [Ollama GitHub Repository](https://github.com/ollama/ollama)
-
----
-
-## Join the Community
-We welcome contributions and feedback! If you have suggestions or encounter issues, please:
-- Open an [issue](https://github.com/RobToMars/DeepSeek/issues).
-- Submit a [pull request](https://github.com/RobToMars/DeepSeek/pulls).
-
-Let’s improve this integration together!
-
----
-
-### Credits
-- **DeepSeek V3**: With system prompts of AI Assistant in PyCharm 2024.3.1 (Professional Edition) and the web chat edition.
-- [RobToMars](https://github.com/RobToMars)
-- [starkirby125918](https://github.com/starkirby125918)
-- [JasonLovesDoggo](https://github.com/JasonLovesDoggo)
-
----
-
-For further assistance, refer to the official DeepSeek documentation or contact the support team.
+docker run --rm -e API_KEY=your_deepseek_api_key -p 11434:11434 \
+  ghcr.io/robtomars/deepseek:latest
