@@ -266,5 +266,92 @@ class TestFakeOllamaServer(unittest.TestCase):
         self.assertIn("error", data)
 
 
+class TestOpenAICompatibleAndModelFallback(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.client = TestClient(fake_ollama_server.app)
+
+    def test_v1_models_lists_supported_models(self):
+        response = self.client.get("/v1/models")
+        self.assertEqual(response.status_code, 200)
+        ids = [m["id"] for m in response.json()["data"]]
+        self.assertEqual(ids, [MODEL_CHAT, MODEL_REASONER])
+
+    @patch("fake_ollama_server.requests.post")
+    def test_unknown_model_falls_back_to_chat_model(self, mock_post):
+        mock_post.return_value = make_mock_response(
+            make_openai_chat_response(MODEL_CHAT, "fallback")
+        )
+        payload = {
+            "model": "gpt-6.3-astra",
+            "messages": [{"role": "user", "content": "Hi"}],
+            "stream": False,
+        }
+        response = self.client.post("/api/chat", json=payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(mock_post.call_args.kwargs["json"]["model"], MODEL_CHAT)
+
+    @patch("fake_ollama_server.requests.post")
+    def test_openai_chat_completions_non_streaming(self, mock_post):
+        upstream = make_openai_chat_response(MODEL_REASONER, "hello")
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = upstream
+        mock_post.return_value = mock_response
+
+        payload = {
+            "model": "gpt-6.3-astra",
+            "messages": [{"role": "user", "content": "Hi"}],
+        }
+        response = self.client.post("/v1/chat/completions", json=payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), upstream)
+        sent = mock_post.call_args.kwargs["json"]
+        self.assertEqual(sent["model"], MODEL_CHAT)
+        self.assertEqual(sent["messages"], payload["messages"])
+
+    @patch("fake_ollama_server.requests.post")
+    def test_openai_chat_completions_passes_upstream_error_status(self, mock_post):
+        mock_response = MagicMock()
+        mock_response.status_code = 400
+        mock_response.json.return_value = {"error": {"message": "bad model"}}
+        mock_post.return_value = mock_response
+
+        payload = {"model": MODEL_CHAT, "messages": [{"role": "user", "content": "Hi"}]}
+        response = self.client.post("/v1/chat/completions", json=payload)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {"error": {"message": "bad model"}})
+
+    @patch("fake_ollama_server.requests.post")
+    def test_openai_chat_completions_streaming_passes_sse_through(self, mock_post):
+        lines = [
+            'data: {"model": "deepseek-v4-pro", "choices": [{"delta": {"content": "Hi"}, "finish_reason": null}]}',
+            "",
+            "data: [DONE]",
+            "",
+        ]
+        mock_response = MagicMock()
+        mock_response.iter_lines.return_value = lines
+        mock_post.return_value.__enter__.return_value = mock_response
+
+        payload = {
+            "model": "gpt-6.3-astra",
+            "messages": [{"role": "user", "content": "Hi"}],
+            "stream": True,
+        }
+        response = self.client.post("/v1/chat/completions", json=payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.text,
+            'data: {"model": "deepseek-v4-pro", "choices": [{"delta": {"content": "Hi"}, "finish_reason": null}]}\n'
+            "\ndata: [DONE]\n\n",
+        )
+        self.assertEqual(mock_post.call_args.kwargs["json"]["model"], MODEL_CHAT)
+
+    def test_openai_chat_completions_requires_messages(self):
+        response = self.client.post("/v1/chat/completions", json={"model": MODEL_CHAT})
+        self.assertEqual(response.status_code, 400)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
