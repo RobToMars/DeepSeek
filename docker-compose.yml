@@ -1,0 +1,13 @@
+version: "3.8"
+
+services:
+  deepseek-proxy:
+    image: ghcr.io/robtomars/deepseek:latest
+    container_name: deepseek-fake-ollama
+    ports:
+      - "11434:11434"
+    environment:
+      - API_KEY=${DEEPSEEK_API_KEY}
+      - OLLAMA_ADDRESS=0.0.0.0
+      - OLLAMA_PORT=11434
+    restart: unless-stopped
