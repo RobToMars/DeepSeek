@@ -12,7 +12,7 @@ logging.basicConfig(level=logging.INFO)
 app = FastAPI()
 
 OLLAMA_ADDRESS = os.getenv("OLLAMA_ADDRESS", "127.0.0.1")
-OLLAMA_PORT = int(os.getenv("OLLAMA_PORT", "11436"))
+OLLAMA_PORT = int(os.getenv("OLLAMA_PORT", "11434"))  # Ollama's default port
 API_URL = os.getenv("API_URL", "https://api.deepseek.com/chat/completions")
 API_KEY = os.getenv("API_KEY", "YOUR_API_TOKEN")  # https://platform.deepseek.com/api_keys
 
@@ -53,6 +53,7 @@ MODEL_METADATA = {
     },
 }
 
+SERVER_VERSION = "1.0.0"
 JSON_MEDIA_TYPE = "application/json"
 DONE_MARKER = b"data: [DONE]"
 DATA_PREFIX = b"data: "
@@ -61,6 +62,12 @@ DATA_PREFIX = b"data: "
 @app.get("/")
 async def root():
     return JSONResponse(content={"message": "Ollama is running"})
+
+
+@app.get("/api/version")
+async def get_version():
+    # Same shape as Ollama's /api/version, so Ollama clients can read it.
+    return JSONResponse(content={"version": SERVER_VERSION})
 
 
 def parse_response_line(line):

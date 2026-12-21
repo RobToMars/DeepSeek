@@ -266,6 +266,22 @@ class TestFakeOllamaServer(unittest.TestCase):
         self.assertIn("error", data)
 
 
+class TestVersionEndpoint(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.client = TestClient(fake_ollama_server.app)
+
+    def test_api_version_returns_version(self):
+        response = self.client.get("/api/version")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"version": fake_ollama_server.SERVER_VERSION})
+
+    def test_api_version_is_semver(self):
+        parts = fake_ollama_server.SERVER_VERSION.split(".")
+        self.assertEqual(len(parts), 3)
+        self.assertTrue(all(p.isdigit() for p in parts))
+
+
 class TestOpenAICompatibleAndModelFallback(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -25,7 +25,9 @@ models directly without any translation server.
 
 Legacy names (`deepseek-chat`, `deepseek-coder`, `deepseek-reasoner`) are
 still accepted by the API and are transparently redirected to the current
-models. The Fake Ollama Server maps them explicitly as well.
+models. The Fake Ollama Server maps them explicitly as well. Any other unknown
+model name (for example `gpt-6.3-astra`, which some clients send by default)
+is mapped to `deepseek-flash` with a warning in the log.
 
 ## Approach 1: Direct OpenAI-compatible Integration (Recommended)
 
@@ -55,3 +57,35 @@ API into the OpenAI-compatible DeepSeek API.
 ```bash
 docker run --rm -e API_KEY=your_deepseek_api_key -p 11434:11434 \
   ghcr.io/robtomars/deepseek:latest
+```
+
+Or with Docker Compose, after setting `DEEPSEEK_API_KEY` in your environment:
+
+```bash
+docker compose up -d
+```
+
+### Running locally
+
+```bash
+pip install -r requirements.txt
+API_KEY=your_deepseek_api_key python fake_ollama_server.py
+```
+
+The server listens on `127.0.0.1:11434` by default. Set `OLLAMA_ADDRESS` and
+`OLLAMA_PORT` to change this (the Docker image uses `0.0.0.0:11434`).
+
+### Endpoints
+
+| Endpoint                    | Purpose                                                  |
+|-----------------------------|----------------------------------------------------------|
+| `GET /`                     | Health check (`Ollama is running`)                       |
+| `GET /api/version`          | Server version, `{"version": "1.0.0"}` (Ollama format)   |
+| `GET /api/tags`             | Model list in Ollama format                              |
+| `POST /api/chat`            | Ollama chat API, streaming and non-streaming             |
+| `GET /v1/models`            | Model list in OpenAI format                              |
+| `POST /v1/chat/completions` | OpenAI chat API, streaming and non-streaming             |
+
+Use the Ollama provider with `http://localhost:11434`. Clients that expect an
+OpenAI-compatible API (such as PyCharm AIR) use `http://localhost:11434/v1`
+as their base URL.
