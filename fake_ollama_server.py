@@ -27,6 +27,20 @@ MODEL_ALIASES = {
     "deepseek-v4-pro": MODEL_REASONER,
 }
 
+
+def resolve_model(name):
+    """Map a client-supplied model name to a model DeepSeek accepts.
+
+    Clients such as PyCharm AIR send names like "gpt-6.3-astra" that the
+    DeepSeek API rejects. Unknown names fall back to MODEL_CHAT.
+    """
+    if name in MODEL_ALIASES:
+        return MODEL_ALIASES[name]
+    if name in (MODEL_CHAT, MODEL_REASONER):
+        return name
+    logging.warning(f"Unknown model {name!r}; using {MODEL_CHAT!r} instead")
+    return MODEL_CHAT
+
 MODEL_METADATA = {
     "modified_at": "2026-12-01T10:00:00Z",
     "size": 12000000000,
@@ -121,7 +135,7 @@ async def chat(request: Request):
     if not messages:
         return JSONResponse(content={"error": "messages are required"}, status_code=400)
 
-    resolved_model = MODEL_ALIASES.get(model, model)
+    resolved_model = resolve_model(model)
 
     request_payload = {
         "model": resolved_model,
@@ -152,6 +166,58 @@ async def get_tags():
             create_model_dict(MODEL_REASONER),
         ]
     }
+
+
+# OpenAI-compatible endpoints, for clients that expect an OpenAI API at /v1.
+
+@app.get("/v1/models")
+async def openai_models():
+    return {
+        "object": "list",
+        "data": [
+            {"id": MODEL_CHAT, "object": "model", "owned_by": "deepseek"},
+            {"id": MODEL_REASONER, "object": "model", "owned_by": "deepseek"},
+        ],
+    }
+
+
+def openai_auth_headers():
+    return {
+        "Authorization": f"Bearer {API_KEY}",
+        "Content-Type": JSON_MEDIA_TYPE,
+    }
+
+
+def stream_openai_lines(request_payload):
+    # Forward the upstream SSE lines unchanged; the blank separator lines
+    # come through as "" and keep the event boundaries intact.
+    with requests.post(API_URL, headers=openai_auth_headers(), json=request_payload, stream=True) as response:
+        for line in response.iter_lines(decode_unicode=True):
+            yield f"{line}\n"
+
+
+@app.post("/v1/chat/completions")
+async def openai_chat_completions(request: Request):
+    data = await request.json()
+    messages = data.get("messages")
+    if not messages:
+        return JSONResponse(content={"error": {"message": "messages are required"}}, status_code=400)
+
+    request_payload = {**data, "model": resolve_model(data.get("model"))}
+    logging.debug(json.dumps(request_payload, indent=2))
+
+    if data.get("stream"):
+        return StreamingResponse(stream_openai_lines(request_payload), media_type="text/event-stream")
+
+    try:
+        response = requests.post(API_URL, headers=openai_auth_headers(), json=request_payload)
+    except requests.exceptions.RequestException as err:
+        return JSONResponse(content={"error": {"message": f"upstream request failed: {err}"}}, status_code=502)
+    try:
+        body = response.json()
+    except ValueError:
+        body = {"error": {"message": response.text}}
+    return JSONResponse(content=body, status_code=response.status_code)
 
 
 def run_server():
