@@ -12,7 +12,7 @@ logging.basicConfig(level=logging.INFO)
 app = FastAPI()
 
 OLLAMA_ADDRESS = os.getenv("OLLAMA_ADDRESS", "127.0.0.1")
-OLLAMA_PORT = int(os.getenv("OLLAMA_PORT", "11436"))
+OLLAMA_PORT = int(os.getenv("OLLAMA_PORT", "11434"))  # Ollama's default port
 API_URL = os.getenv("API_URL", "https://api.deepseek.com/chat/completions")
 API_KEY = os.getenv("API_KEY", "YOUR_API_TOKEN")  # https://platform.deepseek.com/api_keys
 
