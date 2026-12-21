@@ -14,7 +14,7 @@ app = FastAPI()
 OLLAMA_ADDRESS = os.getenv("OLLAMA_ADDRESS", "127.0.0.1")
 OLLAMA_PORT = int(os.getenv("OLLAMA_PORT", "11436"))
 API_URL = os.getenv("API_URL", "https://api.deepseek.com/chat/completions")
-API_KEY = os.getenv("API_KEY", "")
+API_KEY = os.getenv("API_KEY", "YOUR_API_TOKEN")  # https://platform.deepseek.com/api_keys
 
 MODEL_CHAT = "deepseek-flash"       # DeepSeek-V4.1-Flash
 MODEL_REASONER = "deepseek-v4-pro"  # DeepSeek-V4-Pro-0813
